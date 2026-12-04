@@ -1,0 +1,12 @@
+# Python 3.10 or newer.
+# TODO before submitting: in the environment where the full run worked, run
+#   pip freeze | grep -iE "numpy|scipy|nibabel|torch|transformers|matplotlib|pandas|pytest"
+# and replace the lines below with the exact versions (e.g. transformers==4.44.2).
+numpy
+scipy
+nibabel
+torch
+transformers>=4.29   # SamModel / SamProcessor were added in 4.29
+matplotlib
+pandas
+pytest
