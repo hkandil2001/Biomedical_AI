@@ -11,7 +11,8 @@ results/*
 !results/summary_test.csv
 !results/prompt_robustness_test.png
 
-# Python and OS clutter
+# Python environment and clutter
+.venv/
 __pycache__/
 *.pyc
 .pytest_cache/

@@ -36,7 +36,7 @@ MODEL_ID = "flaviagiammarino/medsam-vit-base"
 # Pin the exact model version for reproducibility: copy the commit hash from
 # https://huggingface.co/flaviagiammarino/medsam-vit-base/commits/main
 # None = latest version (not reproducible if the model page is ever updated).
-MODEL_REVISION = None
+MODEL_REVISION = "a3cb4c518fc3ae8beaf1af0cd3a43867cfa28335"
 
 
 def load_model(device):

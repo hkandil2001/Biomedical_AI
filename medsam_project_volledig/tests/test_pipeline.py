@@ -225,3 +225,18 @@ def test_holm_never_exceeds_one_and_never_lowers_p():
     p = np.array([0.5, 0.2, 0.9, 0.001])
     adj = P.holm(p)
     assert (adj <= 1.0).all() and (adj >= p).all()
+
+
+# ---------------------------------------------------------------- volume ratio (make_figure.py)
+def test_volume_ratio_sums_over_slices_per_patient():
+    import pandas as pd
+    import make_figure as F
+    slices = pd.DataFrame({
+        "patient":   ["p1", "p1", "p2"],
+        "condition": ["oracle", "oracle", "oracle"],
+        "gt_pixels": [100, 100, 50],
+        "pred_pixels": [60, 80, 50],
+    })
+    vr = F.volume_ratio(slices).set_index("patient")["volume_ratio"]
+    assert vr["p1"] == pytest.approx(140 / 200)   # summed over both slices, not averaged
+    assert vr["p2"] == pytest.approx(1.0)

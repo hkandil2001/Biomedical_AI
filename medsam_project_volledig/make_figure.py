@@ -7,7 +7,9 @@ Outputs (in results/):
   summary_<subset>.csv     median and IQR of 3D Dice per condition, for MedSAM,
                            the filled box and the ellipse control, plus paired
                            Wilcoxon signed-rank tests of MedSAM vs. each control,
-                           raw and Holm-corrected for the 14 tests (7 conditions x 2 controls)
+                           raw and Holm-corrected for the 14 tests (7 conditions x 2 controls);
+                           the number of patients where MedSAM beats the ellipse; and, if
+                           slices_<subset>.csv exists, MedSAM's predicted / true tumour volume
   prompt_robustness_<subset>.png
                            left: box enlarged, right: box shifted; median 3D Dice
                            across patients, error bars = interquartile range
@@ -36,6 +38,16 @@ def paired_wilcoxon(a: pd.Series, b: pd.Series):
     return float(wilcoxon(d, zero_method="wilcox").pvalue)
 
 
+def volume_ratio(slices: pd.DataFrame) -> pd.DataFrame:
+    """
+    Per patient and condition: MedSAM's predicted tumour volume divided by the
+    ground-truth volume (pixels summed over all slices). < 1 means under-segmentation.
+    """
+    g = slices.groupby(["condition", "patient"])[["pred_pixels", "gt_pixels"]].sum().reset_index()
+    g["volume_ratio"] = g["pred_pixels"] / g["gt_pixels"]
+    return g[["condition", "patient", "volume_ratio"]]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--subset", default="test")
@@ -44,6 +56,8 @@ def main():
 
     df = pd.read_csv(args.out_dir / f"patients_{args.subset}.csv")
     n = df["patient"].nunique()
+    slices_file = args.out_dir / f"slices_{args.subset}.csv"
+    vr = volume_ratio(pd.read_csv(slices_file)) if slices_file.exists() else None
 
     rows = []
     for cond in ORDER:
@@ -55,6 +69,11 @@ def main():
             row[f"{col}_median"], row[f"{col}_q1"], row[f"{col}_q3"] = round(med, 3), round(q1, 3), round(q3, 3)
         gap = g["dice3d_model"] - g["dice3d_ellipse"]
         row["gap_vs_ellipse_median"] = round(gap.median(), 3)
+        row["n_model_beats_ellipse"] = int((gap > 0).sum())
+        if vr is not None:
+            q1, med, q3 = vr.loc[vr["condition"] == cond, "volume_ratio"].quantile([0.25, 0.5, 0.75])
+            row["volume_ratio_median"], row["volume_ratio_q1"], row["volume_ratio_q3"] = (
+                round(med, 3), round(q1, 3), round(q3, 3))
         row["p_vs_ellipse"] = paired_wilcoxon(g["dice3d_model"], g["dice3d_ellipse"])
         row["p_vs_box"] = paired_wilcoxon(g["dice3d_model"], g["dice3d_box"])
         rows.append(row)
@@ -68,9 +87,13 @@ def main():
     summary.to_csv(args.out_dir / f"summary_{args.subset}.csv")
 
     pd.set_option("display.width", 200)
+    pd.set_option("display.max_columns", None)
     print(f"{n} patients")
-    print(summary[["dice3d_model_median", "dice3d_ellipse_median", "dice3d_box_median",
-                   "gap_vs_ellipse_median", "p_vs_ellipse_holm", "p_vs_box_holm"]])
+    shown = ["dice3d_model_median", "dice3d_ellipse_median", "dice3d_box_median",
+             "gap_vs_ellipse_median", "n_model_beats_ellipse", "p_vs_ellipse_holm", "p_vs_box_holm"]
+    if vr is not None:
+        shown.insert(5, "volume_ratio_median")
+    print(summary[shown])
     if n < 6:
         print("Note: with fewer than 6 patients the Wilcoxon p-values are not meaningful.")
 
