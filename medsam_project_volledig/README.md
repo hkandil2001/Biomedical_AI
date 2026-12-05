@@ -50,7 +50,7 @@ scaling as MedSAM (pixel values divided by 255, no ImageNet normalisation). We c
 against the official MedSAM demo on [patient / slice]: [result].
 
 ## Run
-Python 3.10 or newer. A GPU (e.g. Google Colab T4) is recommended for the full run
+Python 3.12 or newer (required by the pinned numpy and scipy versions). A GPU (e.g. Google Colab T4) is recommended for the full run
 (about [X] hours on a T4; about 1–2 min per patient on a laptop CPU).
 ```bash
 pip install -r requirements.txt
@@ -71,6 +71,7 @@ Or everything at once: `bash run_all.sh`.
   everyone uses the same patients. If it is missing, the code only creates it when all 120
   patients are present, never from a partial download.
 - `slices_<subset>.csv`: per patient, slice and condition: pixel counts and Dice for MedSAM, filled box and ellipse.
+  Slices without a box are included with `has_box = 0` (0 predicted pixels), so the volume ratio counts their tumour pixels.
 - `patients_<subset>.csv`: 3D Dice per patient and condition (MedSAM, filled box, ellipse),
   plus the number of slices with and without a box.
 - `summary_<subset>.csv`: median and IQR per condition, median gap vs. ellipse,

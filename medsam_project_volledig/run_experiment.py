@@ -15,7 +15,7 @@ Full run on the held-out test patients:
 Outputs (in --out-dir, default results/):
     split.json           patient-level dev/test split (in the repository; only created
                          when missing AND all 120 patients are present)
-    slices_<subset>.csv  one row per patient x slice x condition
+    slices_<subset>.csv  one row per patient x slice x condition (has_box = 0: no box, no prediction)
     patients_<subset>.csv  3D Dice per patient x condition (model and box-only)
 """
 from __future__ import annotations
@@ -124,7 +124,7 @@ def main():
     with open(slice_csv, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["patient", "z", "condition", "gt_pixels", "pred_pixels",
-                    "dice_model", "dice_box", "dice_ellipse"])
+                    "dice_model", "dice_box", "dice_ellipse", "has_box"])
 
         for pid in ids:
             t0 = time.time()
@@ -152,6 +152,9 @@ def main():
                     for name in names:
                         for tot in (tot_model, tot_box, tot_ell):
                             tot[name] += (0, 0, g)
+                        # also write the slice, so the volume ratio in make_figure.py
+                        # counts these tumour pixels too (prediction = 0 pixels, Dice = 0)
+                        w.writerow([pid, int(z), name, g, 0, 0.0, 0.0, 0.0, 0])
                     n_skipped += 1
                     continue
                 boxes = [P.perturb_box(box, kind, frac, gt2d.shape, angle)
@@ -169,7 +172,7 @@ def main():
                     tot_ell[name] += P.overlap_counts(emask, gt2d)
                     w.writerow([pid, int(z), name, int(gt2d.sum()), int(pred.sum()),
                                 round(P.dice(pred, gt2d), 4), round(P.dice(bmask, gt2d), 4),
-                                round(P.dice(emask, gt2d), 4)])
+                                round(P.dice(emask, gt2d), 4), 1])
                 n_used += 1
 
             def dice3d(t):

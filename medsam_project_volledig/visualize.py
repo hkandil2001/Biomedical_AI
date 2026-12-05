@@ -48,14 +48,14 @@ def main():
     if z_all.size == 0:
         raise SystemExit(f"{args.patient} has no slice with a usable box.")
     areas = gtvp.sum(axis=(0, 1))
-    z_pick = [int(z_all[len(z_all) // 6]), int(z_all[areas[z_all].argmax()]),
-              int(z_all[-1 - len(z_all) // 6])]
+    # a small tumour can give the same slice twice: show each slice only once
+    z_pick = sorted({int(z_all[len(z_all) // 6]), int(z_all[areas[z_all].argmax()]),
+                     int(z_all[-1 - len(z_all) // 6])})
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, processor = load_model(device)
 
-    cond = {c[0]: c for c in P.CONDITIONS}
-    fig, axes = plt.subplots(3, 3, figsize=(12, 12))
+    fig, axes = plt.subplots(len(z_pick), 3, figsize=(12, 4 * len(z_pick)), squeeze=False)
     print(f"{'slice':>5} {'condition':<12} {'tumor px':>9} {'MedSAM px':>10} {'Dice MedSAM':>12}"
           f" {'Dice box':>9} {'Dice ell':>9}")
 
@@ -86,7 +86,8 @@ def main():
             ax.contour(gt2d[y0:y1, x0:x1], levels=[0.5], colors="red", linewidths=2)
             if pred.any():
                 ax.contour(pred[y0:y1, x0:x1], levels=[0.5], colors="yellow", linewidths=2)
-            ax.add_patch(plt.Rectangle((bx0 - x0, by0 - y0), bx1 - bx0, by1 - by0,
+            # box corners are inclusive pixel indices: draw along the outer pixel edges
+            ax.add_patch(plt.Rectangle((bx0 - x0 - 0.5, by0 - y0 - 0.5), bx1 - bx0 + 1, by1 - by0 + 1,
                                        fill=False, edgecolor="deepskyblue", lw=1.5))
             ax.set_title(f"{TITLES[name]}, slice {z}\nDice MedSAM {d_model:.2f} | box {d_box:.2f}"
                          f" | ellipse {d_ell:.2f}", fontsize=10)

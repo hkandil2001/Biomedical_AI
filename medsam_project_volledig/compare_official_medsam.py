@@ -133,6 +133,10 @@ def main():
                 })
             panels.append((pid, z, rgb, gt2d, boxes[0], hf[0], off[0]))
 
+    if not rows:
+        raise SystemExit("None of the checked slices had a usable box (only fragments < "
+                         f"{P.MIN_COMPONENT_PIXELS} pixels). Try more patients with --n-patients.")
+
     out_csv = args.out_dir / "official_check.csv"
     with open(out_csv, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
@@ -157,7 +161,8 @@ def main():
             ax.imshow(rgb)
             ax.contour(gt2d, levels=[0.5], colors="red", linewidths=1)
             ax.contour(m, levels=[0.5], colors="yellow", linewidths=1)
-            ax.add_patch(plt.Rectangle((x0, y0), x1 - x0, y1 - y0, fill=False, color="blue"))
+            ax.add_patch(plt.Rectangle((x0 - 0.5, y0 - 0.5), x1 - x0 + 1, y1 - y0 + 1,
+                                       fill=False, color="blue"))
             pad = 40
             ax.set_xlim(x0 - pad, x1 + pad)
             ax.set_ylim(y1 + pad, y0 - pad)
