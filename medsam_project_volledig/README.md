@@ -4,7 +4,7 @@ Prompt-robustness study of MedSAM for primary nasopharyngeal tumour (GTVp)
 segmentation on contrast-enhanced CT (SegRap2023).
 
 Group 4: Mokhtar Ba Wahal, Hiba Kandil, Noah Luyckx, Federico Pattano, Naufal Tempelers.
-Course: Biomedical AI, University of Antwerp. Report: [add link or file name].
+Course: Biomedical AI, University of Antwerp. Report: submitted separately as a PDF.
 
 **Question.** Does MedSAM segment the tumour beyond what the box prompt already provides,
 and how quickly does that added value disappear when the box is less precise?
@@ -46,12 +46,31 @@ The code refuses any label file with other values (e.g. task001 organ-at-risk fi
 **Model:** MedSAM ViT-B, Hugging Face port `flaviagiammarino/medsam-vit-base`
 (original: <https://github.com/bowang-lab/MedSAM>, Apache 2.0). Downloaded automatically.
 The version is fixed with `MODEL_REVISION` in `run_experiment.py`. The port uses the same input
-scaling as MedSAM (pixel values divided by 255, no ImageNet normalisation). We checked its output
-against the official MedSAM demo on [patient / slice]: [result].
+scaling as MedSAM (pixel values to the 0–1 range, no ImageNet normalisation).
+
+**Check against the official MedSAM** (`compare_official_medsam.py`, 3 dev patients
+segrap_0009, segrap_0016, segrap_0030; 5 slices x 3 conditions). The pinned port is the
+July 2023 MedSAM release; the current official `medsam_vit_b.pth` (August 2023) has different
+image-encoder and mask-decoder weights, so the masks are not identical (median Dice between the
+two 0.87). Both show the same pattern:
+
+| Condition | Median Dice, port | Median Dice, official | Predicted / true pixels, port | official |
+|---|---|---|---|---|
+| `oracle` | 0.71 | 0.66 | 0.63 | 0.50 |
+| `enlarge_20` | 0.83 | 0.80 | 1.00 | 0.77 |
+| `shift_20` | 0.62 | 0.55 | 0.45 | 0.47 |
+
+Both under-segment with the exact box, improve with the enlarged box and drop with the shifted
+box, so the main finding is not caused by the port. Output: `results/official_check.csv` and
+`results/official_check.png`. This script needs three extra packages:
+```bash
+pip install git+https://github.com/facebookresearch/segment-anything.git scikit-image torchvision
+```
+plus `medsam_vit_b.pth` from the link in the [MedSAM README](https://github.com/bowang-lab/MedSAM).
 
 ## Run
-Python 3.12 or newer (required by the pinned numpy and scipy versions). A GPU (e.g. Google Colab T4) is recommended for the full run
-(about [X] hours on a T4; about 1–2 min per patient on a laptop CPU).
+Python 3.12 or newer (required by the pinned numpy and scipy versions). The full run on the 100 test patients took about 3 hours on a laptop CPU (MacBook Air,
+about 1–2 min per patient); a GPU makes it faster but is not needed.
 ```bash
 pip install -r requirements.txt
 python -m pytest -q                                   # unit tests, no data needed
@@ -110,9 +129,33 @@ Red: true tumour, blue: box, green dashed: ellipse control, yellow: MedSAM.
 - **Simulated boxes:** imperfect boxes are simulated, not drawn by clinicians.
 - **Oracle slice selection:** slices are chosen using the ground truth, so MedSAM cannot make
   errors on slices without tumour. This favours MedSAM and both controls equally.
-- **Possible training-data overlap:** [state whether SegRap2023 is in MedSAM's training data
-  (MedSAM paper, Supplementary Tables 1–4); if it is, results may be optimistic.]
+- **Training-data overlap:** SegRap2023 is not among MedSAM's datasets (MedSAM paper,
+  Supplementary Tables 1–4). The only nasopharyngeal carcinoma CT set listed there (StructSeg)
+  was used for external validation only. MedSAM was trained on other head and neck tumour data
+  (HECKTOR, GLIS-RT), so the test images are new to the model but the task is not.
+- **Model release:** the port is the July 2023 release, not the current official checkpoint
+  (see the check above).
 - **Contrast-enhanced CT** only: results may differ on non-contrast CT.
 
 ## Results
-[Add the main figure and a short table with the median Dice per condition after the full run.]
+100 held-out test patients (2 316 GTVp slices). 3D Dice per patient, median (IQR).
+"Gap" is MedSAM minus ellipse; "wins" is the number of patients where MedSAM beats the ellipse.
+
+| Condition | MedSAM | Ellipse | Filled box | Gap vs ellipse | Wins | Volume ratio |
+|---|---|---|---|---|---|---|
+| `oracle` | 0.720 (0.693–0.736) | 0.834 | 0.805 | −0.114 | 1 | 0.64 |
+| `enlarge_10` | 0.767 (0.743–0.783) | 0.801 | 0.715 | −0.036 | 17 | 0.73 |
+| `enlarge_20` | 0.803 (0.778–0.823) | 0.740 | 0.636 | +0.054 | 90 | 0.85 |
+| `enlarge_30` | 0.818 (0.793–0.841) | 0.673 | 0.569 | +0.142 | 100 | 0.99 |
+| `shift_10` | 0.699 (0.679–0.723) | 0.786 | 0.762 | −0.082 | 4 | 0.63 |
+| `shift_20` | 0.651 (0.623–0.671) | 0.691 | 0.680 | −0.045 | 20 | 0.61 |
+| `shift_30` | 0.549 (0.511–0.589) | 0.584 | 0.580 | −0.032 | 28 | 0.59 |
+
+All 14 Holm-corrected Wilcoxon tests: p ≤ 6.2e-8. Volume ratio = predicted / true tumour volume
+(median). MedSAM adds value beyond its box only when the box is enlarged by about 20% or more;
+with an exact or shifted box it under-segments and the ellipse inside the box scores higher.
+
+![Dice per box condition](results/prompt_robustness_test.png)
+
+Example overlays (`results/figures/`): segrap_0000 (Figure 2 in the report), segrap_0007,
+segrap_0064, segrap_0105, segrap_0119.

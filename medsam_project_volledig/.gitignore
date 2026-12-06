@@ -10,6 +10,10 @@ results/*
 !results/split.json
 !results/summary_test.csv
 !results/prompt_robustness_test.png
+!results/patients_test.csv
+!results/official_check.csv
+!results/official_check.png
+!results/figures/
 
 # Python environment and clutter
 .venv/
